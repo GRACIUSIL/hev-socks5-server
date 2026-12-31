@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
+import android.os.Binder;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
@@ -26,6 +27,16 @@ public class Socks5Service extends Service {
     public native boolean Socks5StartService(String configPath);
     public native boolean Socks5StopService();
     public native boolean Socks5IsRunning();
+
+    public class LocalBinder extends Binder {
+        public Socks5Service getService() { return Socks5Service.this; }
+    }
+
+    private final IBinder binder = new LocalBinder();
+
+    public boolean isEngineRunning() {
+        return Socks5IsRunning();
+    }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -83,5 +94,5 @@ public class Socks5Service extends Service {
     }
 
     @Override
-    public IBinder onBind(Intent intent) { return null; }
+    public IBinder onBind(Intent intent) { return binder; }
 }
