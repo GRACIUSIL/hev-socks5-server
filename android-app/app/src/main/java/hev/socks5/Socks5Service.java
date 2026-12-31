@@ -7,6 +7,7 @@ import android.app.Service;
 import android.content.Intent;
 import android.os.Build;
 import android.os.IBinder;
+import android.util.Log;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -16,6 +17,7 @@ public class Socks5Service extends Service {
     public static final String ACTION_STOP = "hev.socks5.STOP";
     public static final String EXTRA_PORT = "port";
     private static final String CHANNEL_ID = "hev_socks5_channel";
+    private static final String TAG = "HevSocks5";
 
     static {
         System.loadLibrary("hev-socks5-server");
@@ -30,7 +32,8 @@ public class Socks5Service extends Service {
         if (intent == null) return START_NOT_STICKY;
         String action = intent.getAction();
         if (ACTION_STOP.equals(action)) {
-            Socks5StopService();
+            boolean stopped = Socks5StopService();
+            Log.i(TAG, "Socks5StopService=" + stopped);
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
@@ -41,17 +44,22 @@ public class Socks5Service extends Service {
         startForeground(1, notif);
         File cfg = writeConfig(port);
         if (!Socks5IsRunning()) {
-            Socks5StartService(cfg.getAbsolutePath());
+            boolean started = Socks5StartService(cfg.getAbsolutePath());
+            Log.i(TAG, "Socks5StartService=" + started + " path=" + cfg.getAbsolutePath());
+        } else {
+            Log.i(TAG, "Socks5IsRunning=true");
         }
         return START_STICKY;
     }
 
     private File writeConfig(int port) {
         File cfg = new File(getFilesDir(), "socks5.yml");
-        String yml = "main:\n  workers: 1\n  listen-address: '0.0.0.0'\n  listen-port: " + port + "\n";
+        String yml = "main:\n  workers: 2\n  port: " + port + "\n  listen-address: '0.0.0.0'\n  listen-ipv6-only: false\n";
         try (FileOutputStream fos = new FileOutputStream(cfg)) {
             fos.write(yml.getBytes(StandardCharsets.UTF_8));
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            Log.e(TAG, "writeConfig failed", e);
+        }
         return cfg;
     }
 
