@@ -185,7 +185,7 @@ public class MainActivity extends Activity {
             String line;
             while ((line = br.readLine()) != null) {
                 if (!line.contains(":") || line.contains("lo:")) continue;
-                String[] parts = line.split(":")[1].trim().split("\s+");
+                String[] parts = line.split(":")[1].trim().split(" + ");
                 if (parts.length >= 9) {
                     sum += Long.parseLong(parts[0]) + Long.parseLong(parts[8]);
                 }
