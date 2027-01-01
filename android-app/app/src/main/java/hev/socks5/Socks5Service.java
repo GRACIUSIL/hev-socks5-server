@@ -12,6 +12,7 @@ import android.util.Log;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 
 public class Socks5Service extends Service {
     public static final String ACTION_START = "hev.socks5.START";
@@ -19,6 +20,7 @@ public class Socks5Service extends Service {
     public static final String EXTRA_PORT = "port";
     private static final String CHANNEL_ID = "hev_socks5_channel";
     private static final String TAG = "HevSocks5";
+    private static final int HTTP_PORT = 8080;
 
     static {
         System.loadLibrary("hev-socks5-server");
@@ -33,6 +35,7 @@ public class Socks5Service extends Service {
     }
 
     private final IBinder binder = new LocalBinder();
+    private final HttpProxyServer httpProxy = new HttpProxyServer();
 
     public boolean isEngineRunning() {
         return Socks5IsRunning();
@@ -44,6 +47,7 @@ public class Socks5Service extends Service {
         String action = intent.getAction();
         if (ACTION_STOP.equals(action)) {
             boolean stopped = Socks5StopService();
+            httpProxy.stop();
             Log.i(TAG, "Socks5StopService=" + stopped);
             stopForeground(true);
             stopSelf();
@@ -59,6 +63,21 @@ public class Socks5Service extends Service {
             Log.i(TAG, "Socks5StartService=" + started + " path=" + cfg.getAbsolutePath());
         } else {
             Log.i(TAG, "Socks5IsRunning=true");
+        }
+        if (!httpProxy.isRunning()) {
+            try {
+                httpProxy.start(HTTP_PORT);
+                Log.i(TAG, "HttpProxyServer started on port " + HTTP_PORT);
+            } catch (IOException e) {
+                Log.e(TAG, "HttpProxyServer start failed on port " + HTTP_PORT, e);
+            }
+        }
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) {
+            String status = httpProxy.isRunning()
+                ? "SOCKS5: " + port + " | HTTP: " + HTTP_PORT
+                : "SOCKS5: " + port + " (HTTP gagal)";
+            nm.notify(1, buildNotification(status));
         }
         return START_STICKY;
     }
@@ -95,4 +114,10 @@ public class Socks5Service extends Service {
 
     @Override
     public IBinder onBind(Intent intent) { return binder; }
+
+    @Override
+    public void onDestroy() {
+        httpProxy.stop();
+        super.onDestroy();
+    }
 }
